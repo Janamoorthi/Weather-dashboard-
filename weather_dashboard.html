@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-R">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather Dashboard</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Use Inter font globally */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        /* Simple loading spinner */
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid #ffffff;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white antialiased">
+
+    <div class="min-h-screen container mx-auto p-4 max-w-4xl">
+        
+        <!-- Header -->
+        <header class="text-center my-8">
+            <h1 class="text-4xl font-bold text-white">Weather Dashboard</h1>
+        </header>
+
+        <!-- Search Bar -->
+        <div class="flex flex-col sm:flex-row gap-2 mb-8 max-w-lg mx-auto">
+            <input type="text" id="cityInput" class="flex-grow p-3 rounded-lg bg-gray-700 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Enter city name (e.g., London)">
+            <button id="searchButton" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold p-3 rounded-lg transition duration-200 shadow-lg flex-shrink-0">
+                Search
+            </button>
+        </div>
+
+        <!-- Loading Indicator -->
+        <div id="loading" class="hidden justify-center items-center my-10">
+            <div class="spinner"></div>
+            <span class="ml-4 text-lg">Fetching weather...</span>
+        </div>
+
+        <!-- Error Message -->
+        <div id="errorContainer" class="hidden text-center bg-red-800 p-4 rounded-lg max-w-lg mx-auto mb-8">
+            <p id="errorMessage" class="font-semibold"></p>
+        </div>
+
+        <!-- Weather Data Container (hidden until data loads) -->
+        <div id="weatherContainer" class="hidden space-y-8">
+
+            <!-- Current Weather -->
+            <section id="currentWeather" class="bg-gray-800 p-6 rounded-2xl shadow-xl">
+                <h2 class="text-2xl font-semibold mb-4" id="cityName"></h2>
+                <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+                    
+                    <!-- Temp and Icon -->
+                    <div class="flex items-center gap-4">
+                        <div class="text-7xl" id="currentIcon"></div>
+                        <div>
+                            <div class="text-6xl font-bold" id="currentTemp"></div>
+                            <div class="text-lg text-gray-300" id="currentDescription"></div>
+                        </div>
+                    </div>
+
+                    <!-- Details -->
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-4 text-lg w-full md:w-auto">
+                        <div class="bg-gray-700 p-3 rounded-lg text-center">
+                            <div class="text-gray-400 text-sm">Feels Like</div>
+                            <div class="font-semibold" id="currentFeelsLike"></div>
+                        </div>
+                        <div class="bg-gray-700 p-3 rounded-lg text-center">
+                            <div class="text-gray-400 text-sm">Humidity</div>
+                            <div class="font-semibold" id="currentHumidity"></div>
+                        </div>
+                        <div class="bg-gray-700 p-3 rounded-lg text-center">
+                            <div class="text-gray-400 text-sm">Wind Speed</div>
+                            <div class="font-semibold" id="currentWind"></div>
+                        </div>
+                        <div class="bg-gray-700 p-3 rounded-lg text-center">
+                            <div class="text-gray-400 text-sm">High</div>
+                            <div class="font-semibold text-red-400" id="todayHigh"></div>
+                        </div>
+                        <div class="bg-gray-700 p-3 rounded-lg text-center">
+                            <div class="text-gray-400 text-sm">Low</div>
+                            <div class="font-semibold text-blue-400" id="todayLow"></div>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- 7-Day Forecast -->
+            <section id="forecast" class="bg-gray-800 p-6 rounded-2xl shadow-xl">
+                <h2 class="text-2xl font-semibold mb-4">7-Day Forecast</h2>
+                <div id="forecastContainer" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-4">
+                    <!-- Forecast cards will be injected here -->
+                </div>
+            </section>
+
+        </div>
+
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const cityInput = document.getElementById('cityInput');
+            const searchButton = document.getElementById('searchButton');
+            
+            const loading = document.getElementById('loading');
+            const errorContainer = document.getElementById('errorContainer');
+            const errorMessage = document.getElementById('errorMessage');
+            const weatherContainer = document.getElementById('weatherContainer');
+
+            // Current Weather Elements
+            const cityNameEl = document.getElementById('cityName');
+            const currentIconEl = document.getElementById('currentIcon');
+            const currentTempEl = document.getElementById('currentTemp');
+            const currentDescriptionEl = document.getElementById('currentDescription');
+            const currentFeelsLikeEl = document.getElementById('currentFeelsLike');
+            const currentHumidityEl = document.getElementById('currentHumidity');
+            const currentWindEl = document.getElementById('currentWind');
+            const todayHighEl = document.getElementById('todayHigh');
+            const todayLowEl = document.getElementById('todayLow');
+
+            // Forecast Container
+            const forecastContainer = document.getElementById('forecastContainer');
+
+            // Event Listeners
+            searchButton.addEventListener('click', handleSearch);
+            cityInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    handleSearch();
+                }
+            });
+
+            /**
+             * Handles the search button click or Enter keypress.
+             */
+            function handleSearch() {
+                const city = cityInput.value.trim();
+                if (city) {
+                    getWeatherForCity(city);
+                } else {
+                    showError("Please enter a city name.");
+                }
+            }
+
+            /**
+             * Main function to orchestrate weather fetching.
+             * @param {string} city - The name of the city to search for.
+             */
+            async function getWeatherForCity(city) {
+                showLoading();
+                hideError();
+                weatherContainer.classList.add('hidden');
+
+                try {
+                    // 1. Get Coordinates
+                    const geoApiUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`;
+                    const geoResponse = await fetch(geoApiUrl);
+                    const geoData = await geoResponse.json();
+
+                    if (!geoData.results || geoData.results.length === 0) {
+                        throw new Error(`Could not find city: "${city}". Please check the spelling.`);
+                    }
+
+                    const { latitude, longitude, name, timezone, admin1, country } = geoData.results[0];
+                    const displayName = admin1 ? `${name}, ${admin1}` : `${name}, ${country}`;
+
+                    // 2. Get Weather
+                    const weatherApiUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=${encodeURIComponent(timezone)}`;
+                    
+                    const weatherResponse = await fetch(weatherApiUrl);
+                    if (!weatherResponse.ok) {
+                        throw new Error("Failed to fetch weather data.");
+                    }
+                    const weatherData = await weatherResponse.json();
+
+                    // 3. Display Data
+                    displayCurrentWeather(weatherData.current, weatherData.daily, displayName);
+                    displayForecast(weatherData.daily);
+
+                    weatherContainer.classList.remove('hidden');
+
+                } catch (error) {
+                    console.error("Error fetching weather:", error);
+                    showError(error.message);
+                } finally {
+                    hideLoading();
+                }
+            }
+
+            /**
+             * Displays the current weather data on the UI.
+             * @param {object} current - The 'current' object from Open-Meteo API.
+             * @param {object} daily - The 'daily' object from Open-Meteo API (for today's high/low).
+             * @param {string} name - The display name of the location.
+             */
+            function displayCurrentWeather(current, daily, name) {
+                const { description, icon } = getWeatherInfo(current.weather_code);
+
+                cityNameEl.textContent = `Current Weather in ${name}`;
+                currentIconEl.textContent = icon;
+                currentTempEl.textContent = `${Math.round(current.temperature_2m)}°C`;
+                currentDescriptionEl.textContent = description;
+                
+                currentFeelsLikeEl.textContent = `${Math.round(current.apparent_temperature)}°C`;
+                currentHumidityEl.textContent = `${current.relative_humidity_2m}%`;
+                currentWindEl.textContent = `${current.wind_speed_10m} km/h`;
+
+                // Today's High/Low from daily forecast
+                todayHighEl.textContent = `${Math.round(daily.temperature_2m_max[0])}°C`;
+                todayLowEl.textContent = `${Math.round(daily.temperature_2m_min[0])}°C`;
+            }
+
+            /**
+             * Displays the 7-day forecast on the UI.
+             * @param {object} daily - The 'daily' object from Open-Meteo API.
+             */
+            function displayForecast(daily) {
+                forecastContainer.innerHTML = ''; // Clear previous forecast
+
+                daily.time.forEach((date, index) => {
+                    const { description, icon } = getWeatherInfo(daily.weather_code[index]);
+                    const high = Math.round(daily.temperature_2m_max[index]);
+                    const low = Math.round(daily.temperature_2m_min[index]);
+
+                    // Format date
+                    const d = new Date(date);
+                    const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
+
+                    const card = document.createElement('div');
+                    card.className = "bg-gray-700 p-4 rounded-lg text-center flex flex-col items-center justify-between";
+                    card.innerHTML = `
+                        <div class="font-semibold text-lg mb-1">${dayName}</div>
+                        <div class="text-4xl my-2">${icon}</div>
+                        <div class="text-sm mb-2">${description}</div>
+                        <div class="font-semibold">
+                            <span class="text-red-400">${high}°</span> / 
+                            <span class="text-blue-400">${low}°</span>
+                        </div>
+                    `;
+                    forecastContainer.appendChild(card);
+                });
+            }
+
+            /**
+             * Maps Open-Meteo weather codes to descriptions and emoji icons.
+             * @param {number} code - The weather code.
+             * @returns {object} - An object with { description, icon }.
+             */
+            function getWeatherInfo(code) {
+                const weatherMap = {
+                    0: { description: "Clear sky", icon: "☀️" },
+                    1: { description: "Mainly clear", icon: "🌤️" },
+                    2: { description: "Partly cloudy", icon: "🌥️" },
+                    3: { description: "Overcast", icon: "☁️" },
+                    45: { description: "Fog", icon: "🌫️" },
+                    48: { description: "Rime fog", icon: "🌫️" },
+                    51: { description: "Light drizzle", icon: "🌦️" },
+                    53: { description: "Drizzle", icon: "🌦️" },
+                    55: { description: "Dense drizzle", icon: "🌦️" },
+                    56: { description: "Light freezing drizzle", icon: "🥶🌦️" },
+                    57: { description: "Freezing drizzle", icon: "🥶🌦️" },
+                    61: { description: "Light rain", icon: "🌧️" },
+                    63: { description: "Rain", icon: "🌧️" },
+                    65: { description: "Heavy rain", icon: "🌧️" },
+                    66: { description: "Light freezing rain", icon: "🥶🌧️" },
+                    67: { description: "Freezing rain", icon: "🥶🌧️" },
+                    71: { description: "Light snow", icon: "🌨️" },
+                    73: { description: "Snow", icon: "🌨️" },
+                    75: { description: "Heavy snow", icon: "🌨️" },
+                    77: { description: "Snow grains", icon: "🌨️" },
+                    80: { description: "Light rain showers", icon: "🌧️" },
+                    81: { description: "Rain showers", icon: "🌧️" },
+                    82: { description: "Violent rain showers", icon: "🌧️" },
+                    85: { description: "Light snow showers", icon: "🌨️" },
+                    86: { description: "Snow showers", icon: "🌨️" },
+                    95: { description: "Thunderstorm", icon: "🌩️" },
+                    96: { description: "Thunderstorm + hail", icon: "⛈️" },
+                    99: { description: "Thunderstorm + heavy hail", icon: "⛈️" }
+                };
+                return weatherMap[code] || { description: "Unknown", icon: "🤷" };
+            }
+
+            // --- Utility Functions ---
+
+            function showLoading() {
+                loading.classList.remove('hidden');
+                loading.classList.add('flex');
+            }
+
+            function hideLoading() {
+                loading.classList.add('hidden');
+                loading.classList.remove('flex');
+            }
+
+            function showError(message) {
+                errorMessage.textContent = message;
+                errorContainer.classList.remove('hidden');
+            }
+
+            function hideError() {
+                errorContainer.classList.add('hidden');
+            }
+
+            // Load default city on startup
+            getWeatherForCity("New York");
+
+        });
+    </script>
+
+</body>
+</html>
+
